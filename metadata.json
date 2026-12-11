@@ -1,0 +1,8 @@
+{
+  "name": "Wayfarer",
+  "description": "AI Travel Command Center — Plan intelligently, adapt automatically to weather disruptions, and stay in control of your travel budget.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
