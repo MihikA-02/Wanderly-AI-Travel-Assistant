@@ -22,7 +22,7 @@ import {
   WorkspaceSettings,
 } from '../types';
 import { addDays, daysBetween, formatMoney } from '../utils/formatters';
-import { IMAGES } from '../server/seedData';
+import { IMAGES } from '../assets/images';
 import { SafeImage } from '../components/common/SafeImage';
 
 interface CreateTripProps {
@@ -394,7 +394,7 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                 Set your budget ceiling
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Gemini calibrates attraction, dining, and transport choices to fit your target.
+                Wayfarer AI calibrates attraction, dining, and transport choices to fit your target.
               </p>
             </div>
 

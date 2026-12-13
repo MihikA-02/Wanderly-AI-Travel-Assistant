@@ -10,7 +10,7 @@ interface MyTripsProps {
   settings: WorkspaceSettings;
   onSelectTrip: (tripId: string) => void;
   onDeleteTrip: (tripId: string) => Promise<void>;
-  onNavigate: (page: AppPage) => void;
+  onNavigate: (page: AppPage, tripId?: string) => void;
 }
 
 export const MyTrips: React.FC<MyTripsProps> = ({
@@ -73,7 +73,7 @@ export const MyTrips: React.FC<MyTripsProps> = ({
             tempUnit={settings.temperatureUnit}
             onViewTrip={(id) => {
               onSelectTrip(id);
-              onNavigate('trip-details');
+              onNavigate('trip-details', id);
             }}
             onDeleteTrip={onDeleteTrip}
           />
@@ -118,7 +118,7 @@ export const MyTrips: React.FC<MyTripsProps> = ({
                       key={trip.id}
                       onClick={() => {
                         onSelectTrip(trip.id);
-                        onNavigate('trip-details');
+                        onNavigate('trip-details', trip.id);
                       }}
                       className="hover:bg-slate-50 dark:hover:bg-white/[0.03] cursor-pointer transition-colors"
                     >

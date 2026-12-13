@@ -1,20 +1,33 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Wayfarer — Adaptive AI Travel Command Center
 
-# Run and deploy your AI Studio app
+Wayfarer pairs AI itinerary planning (Groq + OpenTripMap) with 16-day weather disruption detection (Open-Meteo), indoor swap suggestions, and multi-currency budget tracking.
 
-This contains everything you need to run your app locally.
+## Prerequisites
+- Node.js (v20+ recommended)
+- Groq API key (`GROQ_API_KEY`)
+- OpenTripMap API key (`OPENTRIPMAP_API_KEY`)
+- Supabase project with Google OAuth enabled (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`)
 
-View your app in AI Studio: https://ai.studio/apps/8222b433-a8dc-40d6-9d8e-8a10de8fe600
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
+## Local Setup
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and populate:
+   - `GROQ_API_KEY`
+   - `OPENTRIPMAP_API_KEY`
+   - `APP_URL="http://localhost:3000"`
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+3. In your Supabase Dashboard (**Authentication → URL Configuration**), set:
+   - **Site URL:** `http://localhost:3000`
+   - **Redirect URLs:** `http://localhost:3000/auth/callback`
+4. Start the development server (runs Express + Vite on port `3000`):
+   ```bash
+   npm run dev
+   ```
+
+## Current Architecture Note (Single-Workspace Storage)
+- Frontend workspace routes (`/dashboard`, `/plan`, `/trips`, `/trips/:id`, `/weather`, `/budget`, `/saved`, `/profile`) are protected by Supabase Auth (`ProtectedRoute`).
+- **Important Limitation:** Backend persistence currently uses a shared local JSON file (`.data/wayfarer-db.json` via `src/server/store.ts`) without backend JWT verification or per-user data isolation. Do not deploy this version as a multi-user production application until Supabase PostgreSQL persistence, Row Level Security (RLS), and backend JWT validation are implemented in the next phase.

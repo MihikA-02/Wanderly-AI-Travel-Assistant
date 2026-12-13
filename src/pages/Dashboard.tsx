@@ -5,6 +5,7 @@ import { daysUntil, formatMoney, formatTempShort } from '../utils/formatters';
 import { StatCard } from '../components/dashboard/StatCard';
 import { TripCard } from '../components/dashboard/TripCard';
 import { AlertCard, SmartAlertItem } from '../components/dashboard/AlertCard';
+import { useAuth } from '../context/AuthContext';
 
 interface DashboardProps {
   trips: Trip[];
@@ -12,7 +13,7 @@ interface DashboardProps {
   activeTrip: Trip | undefined;
   settings: WorkspaceSettings;
   onSelectTrip: (tripId: string) => void;
-  onNavigate: (page: AppPage) => void;
+  onNavigate: (page: AppPage, tripId?: string) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -23,6 +24,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectTrip,
   onNavigate,
 }) => {
+  const { profile } = useAuth();
   const todayLabel = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
@@ -91,7 +93,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         actionLabel: 'Fill itinerary slot',
         onAction: () => {
           onSelectTrip(trip.id);
-          onNavigate('trip-details');
+          onNavigate('trip-details', trip.id);
         },
       });
     }
@@ -123,7 +125,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             )}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Good morning, ready for your next adventure?
+            {profile?.firstName
+              ? `Welcome back, ${profile.firstName} — ready for your next adventure?`
+              : 'Good morning, ready for your next adventure?'}
           </h1>
         </div>
 
@@ -269,7 +273,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   tempUnit={settings.temperatureUnit}
                   onViewTrip={(id) => {
                     onSelectTrip(id);
-                    onNavigate('trip-details');
+                    onNavigate('trip-details', id);
                   }}
                 />
               ))}

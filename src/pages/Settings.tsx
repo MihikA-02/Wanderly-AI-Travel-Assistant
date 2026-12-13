@@ -1,6 +1,9 @@
 import React from 'react';
-import { Download, RotateCcw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Download, LogOut, RotateCcw, ShieldCheck } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { ROUTES } from '../utils/routes';
 import {
   CurrencyCode,
   TravelStyle,
@@ -23,6 +26,14 @@ export const Settings: React.FC<SettingsProps> = ({
   onWorkspaceReset,
   onToast,
 }) => {
+  const { profile, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate(ROUTES.landing, { replace: true });
+  };
+
   const updateField = async (patch: Partial<WorkspaceSettings>) => {
     try {
       const updated = await api.updateSettings(patch);
@@ -60,12 +71,54 @@ export const Settings: React.FC<SettingsProps> = ({
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-          Workspace Settings
+          Profile &amp; Settings
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Configure currency defaults, temperature units, theme appearance, and data backups.
+          Manage your signed-in account, currency defaults, temperature units, theme, and backups.
         </p>
       </div>
+
+      {/* Authenticated Account */}
+      {profile && (
+        <section className="rounded-[18px] border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111927] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            {profile.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={profile.fullName}
+                className="w-12 h-12 rounded-full object-cover border border-white/15 shrink-0"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-teal-500/20 border border-teal-500/30 text-teal-400 font-display font-bold text-lg flex items-center justify-center shrink-0">
+                {profile.fullName.slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
+                  {profile.fullName}
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/12 border border-teal-500/25 px-2 py-0.5 text-[11px] font-medium text-teal-500 dark:text-teal-300 shrink-0">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>Google</span>
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {profile.email}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-white/15 hover:border-[#F97066]/50 hover:text-[#F97066] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </section>
+      )}
 
       {/* Regional & Display */}
       <section className="rounded-[18px] border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111927] p-6 space-y-5">

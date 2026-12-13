@@ -142,6 +142,7 @@ export interface WorkspaceData {
 
 export type AppPage =
   | 'landing'
+  | 'how-it-works'
   | 'overview'
   | 'trips'
   | 'create-trip'

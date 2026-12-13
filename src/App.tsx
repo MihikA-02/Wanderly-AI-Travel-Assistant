@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Navigate, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from './services/api';
 import {
   Activity,
@@ -9,10 +10,17 @@ import {
   WorkspaceData,
   WorkspaceSettings,
 } from './types';
+import { pageToPath, ROUTES, tripDetailsPath } from './utils/routes';
+import { useAuth } from './context/AuthContext';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { PublicLayout } from './components/layout/PublicLayout';
 import { MainLayout } from './components/layout/MainLayout';
 import { ToastContainer, ToastItem } from './components/common/ToastContainer';
 import { AIAssistant } from './components/common/AIAssistant';
 import { Landing } from './pages/Landing';
+import { HowItWorks } from './pages/HowItWorks';
+import { Login } from './pages/Login';
+import { AuthCallback } from './pages/AuthCallback';
 import { Dashboard } from './pages/Dashboard';
 import { MyTrips } from './pages/MyTrips';
 import { CreateTrip } from './pages/CreateTrip';
@@ -22,71 +30,25 @@ import { BudgetTracker } from './pages/BudgetTracker';
 import { SavedPlaces } from './pages/SavedPlaces';
 import { Settings } from './pages/Settings';
 
-export default function App() {
-  const [currentPage, setCurrentPage] = useState<AppPage>('landing');
-  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [activeTripId, setActiveTripId] = useState<string>('');
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+interface WorkspaceShellProps {
+  workspace: WorkspaceData | null;
+  loading: boolean;
+  loadError: string;
+  activeTripId: string;
+  onSelectTrip: (tripId: string) => void;
+  alertCount: number;
+  activeTrip: Trip | undefined;
+}
 
-  const addToast = (
-    type: 'success' | 'warning' | 'error',
-    title: string,
-    description?: string
-  ) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-    setToasts((prev) => [...prev, { id, type, title, description }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
-  };
-
-  useEffect(() => {
-    api
-      .getWorkspace()
-      .then((data) => {
-        setWorkspace(data);
-        if (data.trips.length > 0) {
-          setActiveTripId(data.trips[0].id);
-        }
-      })
-      .catch((err) => {
-        setLoadError(err instanceof Error ? err.message : 'Failed to load workspace.');
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  // Apply theme class cleanly to <html>
-  useEffect(() => {
-    const theme = workspace?.settings.theme ?? 'dark';
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else if (theme === 'light') {
-      root.classList.remove('dark');
-    } else {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.classList.toggle('dark', prefersDark);
-    }
-  }, [workspace?.settings.theme]);
-
-  if (currentPage === 'landing') {
-    return (
-      <>
-        <Landing
-          onEnterWorkspace={(target) => {
-            setCurrentPage(target || 'overview');
-          }}
-        />
-        <ToastContainer
-          toasts={toasts}
-          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
-        />
-      </>
-    );
-  }
-
+const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
+  workspace,
+  loading,
+  loadError,
+  activeTripId,
+  onSelectTrip,
+  alertCount,
+  activeTrip,
+}) => {
   if (loading || !workspace) {
     return (
       <div className="min-h-screen bg-[#080D16] text-slate-200 p-8">
@@ -112,13 +74,152 @@ export default function App() {
     );
   }
 
-  const activeTrip =
-    workspace.trips.find((t) => t.id === activeTripId) || workspace.trips[0];
-
-  const pendingWeatherAlertCount = workspace.trips.reduce(
-    (sum, t) => sum + t.suggestions.filter((s) => s.status === 'pending').length,
-    0
+  return (
+    <>
+      <MainLayout
+        trips={workspace.trips}
+        activeTripId={activeTrip?.id || ''}
+        onSelectTrip={onSelectTrip}
+        alertCount={alertCount}
+      >
+        <Outlet />
+      </MainLayout>
+      <AIAssistant activeTrip={activeTrip} />
+    </>
   );
+};
+
+interface TripDetailsRouteProps {
+  trips: Trip[];
+  settings: WorkspaceSettings;
+  onSelectTrip: (tripId: string) => void;
+  onTripUpdated: (trip: Trip) => void;
+  onSavePlace: (activity: Activity, trip: Trip) => Promise<void>;
+  onNavigate: (page: AppPage, tripId?: string) => void;
+  onToast: (type: 'success' | 'warning' | 'error', title: string, description?: string) => void;
+}
+
+const TripDetailsRoute: React.FC<TripDetailsRouteProps> = ({
+  trips,
+  settings,
+  onSelectTrip,
+  onTripUpdated,
+  onSavePlace,
+  onNavigate,
+  onToast,
+}) => {
+  const { id } = useParams<{ id: string }>();
+  const matchedTrip = id ? trips.find((t) => t.id === id) : trips[0];
+
+  useEffect(() => {
+    if (matchedTrip && id) {
+      onSelectTrip(matchedTrip.id);
+    }
+  }, [id, matchedTrip, onSelectTrip]);
+
+  return (
+    <TripDetails
+      trip={matchedTrip}
+      settings={settings}
+      onTripUpdated={onTripUpdated}
+      onSavePlace={onSavePlace}
+      onNavigate={onNavigate}
+      onToast={onToast}
+    />
+  );
+};
+
+export default function App() {
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [activeTripId, setActiveTripId] = useState<string>('');
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const addToast = (
+    type: 'success' | 'warning' | 'error',
+    title: string,
+    description?: string
+  ) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    setToasts((prev) => [...prev, { id, type, title, description }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  };
+
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      setWorkspace(null);
+      setActiveTripId('');
+      setLoadError('');
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setLoadError('');
+
+    api
+      .getWorkspace()
+      .then((data) => {
+        if (cancelled) return;
+        setWorkspace(data);
+        if (data.trips.length > 0) {
+          setActiveTripId((prev) => prev || data.trips[0].id);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : 'Failed to load workspace.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authLoading]);
+
+  // Apply theme class cleanly to <html>
+  useEffect(() => {
+    const theme = workspace?.settings.theme ?? 'dark';
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else if (theme === 'light') {
+      root.classList.remove('dark');
+    } else {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.classList.toggle('dark', prefersDark);
+    }
+  }, [workspace?.settings.theme]);
+
+  const activeTrip = workspace
+    ? workspace.trips.find((t) => t.id === activeTripId) || workspace.trips[0]
+    : undefined;
+
+  const pendingWeatherAlertCount = workspace
+    ? workspace.trips.reduce(
+        (sum, t) => sum + t.suggestions.filter((s) => s.status === 'pending').length,
+        0
+      )
+    : 0;
+
+  const handleNavigate = (page: AppPage, tripId?: string) => {
+    const targetTripId = tripId ?? activeTrip?.id;
+    if (tripId) {
+      setActiveTripId(tripId);
+    }
+    navigate(pageToPath(page, targetTripId));
+  };
 
   const handleTripUpdated = (updated: Trip) => {
     setWorkspace((prev) =>
@@ -141,7 +242,7 @@ export default function App() {
         : prev
     );
     setActiveTripId(created.id);
-    setCurrentPage('trip-details');
+    navigate(tripDetailsPath(created.id));
     addToast('success', `${created.destination} itinerary ready`, 'Generated and saved to your workspace.');
   };
 
@@ -235,100 +336,155 @@ export default function App() {
 
   return (
     <>
-      <MainLayout
-        currentPage={currentPage}
-        onNavigate={setCurrentPage}
-        trips={workspace.trips}
-        activeTripId={activeTrip?.id || ''}
-        onSelectTrip={setActiveTripId}
-        alertCount={pendingWeatherAlertCount}
-      >
-        {currentPage === 'overview' && (
-          <Dashboard
-            trips={workspace.trips}
-            expenses={workspace.expenses}
-            activeTrip={activeTrip}
-            settings={workspace.settings}
-            onSelectTrip={setActiveTripId}
-            onNavigate={setCurrentPage}
-          />
-        )}
+      <Routes>
+        {/* Public Routes */}
+        <Route element={<PublicLayout />}>
+          <Route path={ROUTES.landing} element={<Landing />} />
+          <Route path={ROUTES.howItWorks} element={<HowItWorks />} />
+          <Route path={ROUTES.login} element={<Login />} />
+        </Route>
 
-        {currentPage === 'trips' && (
-          <MyTrips
-            trips={workspace.trips}
-            expenses={workspace.expenses}
-            settings={workspace.settings}
-            onSelectTrip={setActiveTripId}
-            onDeleteTrip={handleDeleteTrip}
-            onNavigate={setCurrentPage}
-          />
-        )}
+        <Route path={ROUTES.authCallback} element={<AuthCallback />} />
 
-        {currentPage === 'create-trip' && (
-          <CreateTrip
-            settings={workspace.settings}
-            onTripCreated={handleTripCreated}
+        {/* Protected Workspace Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route
+            element={
+              <WorkspaceShell
+                workspace={workspace}
+                loading={loading}
+                loadError={loadError}
+                activeTripId={activeTrip?.id || ''}
+                onSelectTrip={setActiveTripId}
+                alertCount={pendingWeatherAlertCount}
+                activeTrip={activeTrip}
+              />
+            }
+          >
+          <Route
+            path={ROUTES.dashboard}
+            element={
+              workspace ? (
+                <Dashboard
+                  trips={workspace.trips}
+                  expenses={workspace.expenses}
+                  activeTrip={activeTrip}
+                  settings={workspace.settings}
+                  onSelectTrip={setActiveTripId}
+                  onNavigate={handleNavigate}
+                />
+              ) : null
+            }
           />
-        )}
-
-        {currentPage === 'trip-details' && (
-          <TripDetails
-            trip={activeTrip}
-            settings={workspace.settings}
-            onTripUpdated={handleTripUpdated}
-            onSavePlace={handleSavePlaceFromActivity}
-            onNavigate={setCurrentPage}
-            onToast={addToast}
+          <Route
+            path={ROUTES.trips}
+            element={
+              workspace ? (
+                <MyTrips
+                  trips={workspace.trips}
+                  expenses={workspace.expenses}
+                  settings={workspace.settings}
+                  onSelectTrip={setActiveTripId}
+                  onDeleteTrip={handleDeleteTrip}
+                  onNavigate={handleNavigate}
+                />
+              ) : null
+            }
           />
-        )}
-
-        {currentPage === 'weather' && (
-          <WeatherIntelligence
-            trip={activeTrip}
-            settings={workspace.settings}
-            onTripUpdated={handleTripUpdated}
-            onNavigate={setCurrentPage}
-            onToast={addToast}
+          <Route
+            path={ROUTES.plan}
+            element={
+              workspace ? (
+                <CreateTrip
+                  settings={workspace.settings}
+                  onTripCreated={handleTripCreated}
+                />
+              ) : null
+            }
           />
-        )}
-
-        {currentPage === 'budget' && (
-          <BudgetTracker
-            trip={activeTrip}
-            expenses={workspace.expenses}
-            onExpenseCreated={handleExpenseCreated}
-            onExpenseUpdated={handleExpenseUpdated}
-            onExpenseDeleted={handleExpenseDeleted}
-            onNavigate={setCurrentPage}
-            onToast={addToast}
+          <Route
+            path={ROUTES.tripDetails}
+            element={
+              workspace ? (
+                <TripDetailsRoute
+                  trips={workspace.trips}
+                  settings={workspace.settings}
+                  onSelectTrip={setActiveTripId}
+                  onTripUpdated={handleTripUpdated}
+                  onSavePlace={handleSavePlaceFromActivity}
+                  onNavigate={handleNavigate}
+                  onToast={addToast}
+                />
+              ) : null
+            }
           />
-        )}
-
-        {currentPage === 'saved' && (
-          <SavedPlaces
-            savedPlaces={workspace.savedPlaces}
-            trips={workspace.trips}
-            defaultCurrency={workspace.settings.homeCurrency}
-            onPlaceCreated={handlePlaceCreated}
-            onPlaceDeleted={handlePlaceDeleted}
-            onTripUpdated={handleTripUpdated}
-            onToast={addToast}
+          <Route
+            path={ROUTES.weather}
+            element={
+              workspace ? (
+                <WeatherIntelligence
+                  trip={activeTrip}
+                  settings={workspace.settings}
+                  onTripUpdated={handleTripUpdated}
+                  onNavigate={handleNavigate}
+                  onToast={addToast}
+                />
+              ) : null
+            }
           />
-        )}
-
-        {currentPage === 'settings' && (
-          <Settings
-            settings={workspace.settings}
-            workspaceData={workspace}
-            onSettingsUpdated={handleSettingsUpdated}
-            onWorkspaceReset={handleWorkspaceReset}
-            onToast={addToast}
+          <Route
+            path={ROUTES.budget}
+            element={
+              workspace ? (
+                <BudgetTracker
+                  trip={activeTrip}
+                  expenses={workspace.expenses}
+                  onExpenseCreated={handleExpenseCreated}
+                  onExpenseUpdated={handleExpenseUpdated}
+                  onExpenseDeleted={handleExpenseDeleted}
+                  onNavigate={handleNavigate}
+                  onToast={addToast}
+                />
+              ) : null
+            }
           />
-        )}
-      </MainLayout>
+          <Route
+            path={ROUTES.saved}
+            element={
+              workspace ? (
+                <SavedPlaces
+                  savedPlaces={workspace.savedPlaces}
+                  trips={workspace.trips}
+                  defaultCurrency={workspace.settings.homeCurrency}
+                  onPlaceCreated={handlePlaceCreated}
+                  onPlaceDeleted={handlePlaceDeleted}
+                  onTripUpdated={handleTripUpdated}
+                  onToast={addToast}
+                />
+              ) : null
+            }
+          />
+          <Route
+            path={ROUTES.profile}
+            element={
+              workspace ? (
+                <Settings
+                  settings={workspace.settings}
+                  workspaceData={workspace}
+                  onSettingsUpdated={handleSettingsUpdated}
+                  onWorkspaceReset={handleWorkspaceReset}
+                  onToast={addToast}
+                />
+              ) : null
+            }
+          />
+            <Route path="/settings" element={<Navigate to={ROUTES.profile} replace />} />
+          </Route>
+        </Route>
 
-      <AIAssistant activeTrip={activeTrip} />
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
+      </Routes>
 
       <ToastContainer
         toasts={toasts}
