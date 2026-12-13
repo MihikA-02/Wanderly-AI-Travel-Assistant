@@ -23,6 +23,210 @@
   },
   "trips": [
     {
+      "id": "trip-1797175610752",
+      "destination": "Goa",
+      "country": "India",
+      "timezone": "Asia/Kolkata",
+      "coordinates": {
+        "lat": 15.2993,
+        "lon": 74.124
+      },
+      "coverImage": "/src/assets/images/dest_jaipur_india_1796971313767.jpg",
+      "startDate": "2026-12-16",
+      "endDate": "2026-12-18",
+      "totalBudget": 45000,
+      "currency": "INR",
+      "preferences": {
+        "travelStyle": "Balanced",
+        "interests": [
+          "History",
+          "Food",
+          "Nature"
+        ],
+        "activityLevel": "Moderate",
+        "groupType": "Couple",
+        "preferredActivities": "Both"
+      },
+      "days": [
+        {
+          "dayNumber": 1,
+          "date": "2026-12-15",
+          "label": "15 Dec",
+          "weather": {
+            "condition": "Partly cloudy",
+            "tempC": 34,
+            "rainProbability": 0,
+            "windSpeedKmh": 11,
+            "status": "Good"
+          },
+          "activities": [
+            {
+              "id": "act-1797175610751-1-0",
+              "timeSlot": "09:00 AM",
+              "title": "Excavated site in Chandor",
+              "description": "Explore the ancient archaeological remains of Chandor, offering insight into Goa's early history.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 2,
+              "estimatedCost": 300,
+              "completed": false,
+              "locationName": "Goa, India"
+            },
+            {
+              "id": "act-1797175610751-1-1",
+              "timeSlot": "11:30 AM",
+              "title": "Kurdi Mahadev Temple",
+              "description": "Visit this historic Hindu temple, admire its architecture and partake in a brief prayer.",
+              "category": "Activities",
+              "setting": "Indoor",
+              "durationHours": 1.5,
+              "estimatedCost": 100,
+              "completed": false,
+              "locationName": "Goa, India"
+            },
+            {
+              "id": "act-1797175610751-1-2",
+              "timeSlot": "02:00 PM",
+              "title": "Salaulim Dam",
+              "description": "Walk along the dam's reservoir, enjoy scenic views and learn about its role in local irrigation.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 2,
+              "estimatedCost": 200,
+              "completed": false,
+              "locationName": "Goa, India"
+            },
+            {
+              "id": "act-1797175610751-1-3",
+              "timeSlot": "04:30 PM",
+              "title": "Bondla Wildlife Sanctuary",
+              "description": "Spot native wildlife and stroll through the park's well‑maintained trails.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 2,
+              "estimatedCost": 250,
+              "completed": false,
+              "locationName": "Goa, India"
+            }
+          ]
+        },
+        {
+          "dayNumber": 2,
+          "date": "2026-12-16",
+          "label": "16 Dec",
+          "weather": {
+            "condition": "Sunny",
+            "tempC": 34,
+            "rainProbability": 0,
+            "windSpeedKmh": 13,
+            "status": "Good"
+          },
+          "activities": [
+            {
+              "id": "act-1797175610751-2-0",
+              "timeSlot": "09:00 AM",
+              "title": "Rachol Church",
+              "description": "Tour the historic Church of Our Lady of the Snows, noted for its baroque façade.",
+              "category": "Activities",
+              "setting": "Indoor",
+              "durationHours": 1.5,
+              "estimatedCost": 100,
+              "completed": false,
+              "locationName": "Ambaji, Goa, India"
+            },
+            {
+              "id": "act-1797175610751-2-1",
+              "timeSlot": "11:00 AM",
+              "title": "Rachol Fort Gate",
+              "description": "Explore the remnants of the Rachol fortifications and enjoy panoramic views of the village.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 1.5,
+              "estimatedCost": 150,
+              "completed": false,
+              "locationName": "Ambaji, Goa, India"
+            },
+            {
+              "id": "act-1797175610751-2-2",
+              "timeSlot": "01:00 PM",
+              "title": "Shri Damodar Temple",
+              "description": "Visit this revered Hindu temple set amidst lush surroundings, offering a peaceful ambiance.",
+              "category": "Activities",
+              "setting": "Indoor",
+              "durationHours": 1.5,
+              "estimatedCost": 100,
+              "completed": false,
+              "locationName": "Goa, India"
+            },
+            {
+              "id": "act-1797175610751-2-3",
+              "timeSlot": "03:00 PM",
+              "title": "Rachol Seminary",
+              "description": "Discover the historic seminary complex, an important center of theological education.",
+              "category": "Activities",
+              "setting": "Indoor",
+              "durationHours": 2,
+              "estimatedCost": 150,
+              "completed": false,
+              "locationName": "Ambaji, Goa, India"
+            }
+          ]
+        },
+        {
+          "dayNumber": 3,
+          "date": "2026-12-17",
+          "label": "17 Dec",
+          "weather": {
+            "condition": "Cloudy",
+            "tempC": 34,
+            "rainProbability": 0,
+            "windSpeedKmh": 11,
+            "status": "Good"
+          },
+          "activities": [
+            {
+              "id": "act-1797175610751-3-0",
+              "timeSlot": "10:00 AM",
+              "title": "Bondla Wildlife Sanctuary",
+              "description": "Return for a guided nature walk, focusing on birdwatching and botanical highlights.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 2,
+              "estimatedCost": 250,
+              "completed": false,
+              "locationName": "Goa, India"
+            },
+            {
+              "id": "act-1797175610751-3-1",
+              "timeSlot": "01:00 PM",
+              "title": "Rachol Fort Gate",
+              "description": "Revisit the fort gate for a relaxed photo session and to enjoy the quieter afternoon atmosphere.",
+              "category": "Activities",
+              "setting": "Outdoor",
+              "durationHours": 1.5,
+              "estimatedCost": 150,
+              "completed": false,
+              "locationName": "Ambaji, Goa, India"
+            },
+            {
+              "id": "act-1797175610751-3-2",
+              "timeSlot": "03:00 PM",
+              "title": "Kurdi Mahadev Temple",
+              "description": "Conclude the trip with a calm visit to the temple, reflecting on the journey.",
+              "category": "Activities",
+              "setting": "Indoor",
+              "durationHours": 1.5,
+              "estimatedCost": 100,
+              "completed": false,
+              "locationName": "Goa, India"
+            }
+          ]
+        }
+      ],
+      "suggestions": [],
+      "createdAt": "2026-12-13T15:26:50.752Z"
+    },
+    {
       "id": "trip-jaipur-2026",
       "destination": "Jaipur",
       "country": "India",

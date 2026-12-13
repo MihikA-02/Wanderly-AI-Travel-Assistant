@@ -10,7 +10,8 @@ import {
   generateStructuredItinerary,
   generateWeatherAlternatives,
   searchDestinationAttractions,
-} from './src/server/geminiService';
+} from './src/server/groqService';
+import { searchOpenTripMapAttractions } from './src/server/openTripMapService';
 import { IMAGES } from './src/server/seedData';
 import {
   Activity,
@@ -37,6 +38,38 @@ const CURATED_DESTINATIONS = [
   { name: 'Paris', country: 'France', timezone: 'Europe/Paris', lat: 48.8566, lon: 2.3522 },
   { name: 'Singapore', country: 'Singapore', timezone: 'Asia/Singapore', lat: 1.3521, lon: 103.8198 },
 ];
+
+const INDOOR_KINDS =
+  'museums,art_galleries,theatres_and_entertainments,cinemas,aquariums,shopping_malls,restaurants,cafes';
+
+async function resolveDestinationCoordinates(
+  destination: string,
+  country?: string
+): Promise<{ lat: number; lon: number }> {
+  const query = country ? `${destination} ${country}` : destination;
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        results?: Array<{ latitude: number; longitude: number }>;
+      };
+      if (data.results?.length) {
+        return { lat: data.results[0].latitude, lon: data.results[0].longitude };
+      }
+    }
+  } catch {
+    // Fallback to curated list
+  }
+
+  const curated = CURATED_DESTINATIONS.find(
+    (d) => d.name.toLowerCase() === destination.trim().toLowerCase()
+  );
+  if (curated) {
+    return { lat: curated.lat, lon: curated.lon };
+  }
+  throw new Error(`Could not resolve coordinates for "${destination}".`);
+}
 
 function pickCoverImage(destination: string): string {
   const lower = destination.toLowerCase();
@@ -263,6 +296,16 @@ async function startServer() {
       }
 
       sendEvent({ stage: 'attractions', message: `Discovering real attractions in ${destination}...` });
+      const lat = coordinates?.lat ?? 26.9124;
+      const lon = coordinates?.lon ?? 75.7873;
+      const candidates = await searchOpenTripMapAttractions({
+        destination,
+        country,
+        lat,
+        lon,
+        limit: Math.min(30, Math.max(12, numDays * 5)),
+      });
+
       sendEvent({ stage: 'organizing', message: 'Organizing activities around daily conditions and preferences...' });
 
       const aiDays = await generateStructuredItinerary({
@@ -272,6 +315,7 @@ async function startServer() {
         totalBudget,
         currency,
         preferences,
+        candidates,
       });
 
       sendEvent({ stage: 'expenses', message: 'Calculating estimated expenses and checking weather disruptions...' });
@@ -298,21 +342,52 @@ async function startServer() {
 
       // Check for weather disruption days & generate indoor alternatives
       const suggestions: AlternativeSuggestion[] = [];
-      for (const day of tripDays) {
-        if (day.weather.status !== 'Good') {
-          const outdoorActs = day.activities.filter((a) => a.setting === 'Outdoor').slice(0, 2);
-          for (const outdoor of outdoorActs) {
-            const alts = await generateWeatherAlternatives({
+      const disruptedDays = tripDays.filter((d) => d.weather.status !== 'Good');
+      if (disruptedDays.length > 0) {
+        let indoorCandidates = candidates.filter((c) => c.inferredSetting === 'Indoor');
+        if (indoorCandidates.length < 4) {
+          try {
+            const fetchedIndoor = await searchOpenTripMapAttractions({
               destination,
               country,
-              currency,
-              dayNumber: day.dayNumber,
-              weather: day.weather,
-              affectedActivity: outdoor,
-              interests: preferences.interests,
+              lat,
+              lon,
+              kinds: INDOOR_KINDS,
+              limit: 12,
             });
-            if (alts.length > 0) {
-              suggestions.push(alts[0]);
+            const seen = new Set(indoorCandidates.map((c) => c.xid));
+            for (const item of fetchedIndoor) {
+              if (!seen.has(item.xid)) {
+                indoorCandidates.push(item);
+                seen.add(item.xid);
+              }
+            }
+          } catch {
+            // Proceed with any available indoor candidates
+          }
+        }
+
+        if (indoorCandidates.length > 0) {
+          for (const day of disruptedDays) {
+            const outdoorActs = day.activities.filter((a) => a.setting === 'Outdoor').slice(0, 2);
+            for (const outdoor of outdoorActs) {
+              try {
+                const alts = await generateWeatherAlternatives({
+                  destination,
+                  country,
+                  currency,
+                  dayNumber: day.dayNumber,
+                  weather: day.weather,
+                  affectedActivity: outdoor,
+                  interests: preferences.interests,
+                  indoorCandidates,
+                });
+                if (alts.length > 0) {
+                  suggestions.push(alts[0]);
+                }
+              } catch {
+                // Skip if no suitable indoor alternative could be matched
+              }
             }
           }
         }
@@ -365,6 +440,19 @@ async function startServer() {
         weather: d.weather,
       }));
 
+      const coords =
+        trip.coordinates && (trip.coordinates.lat !== 0 || trip.coordinates.lon !== 0)
+          ? trip.coordinates
+          : await resolveDestinationCoordinates(trip.destination, trip.country);
+
+      const candidates = await searchOpenTripMapAttractions({
+        destination: trip.destination,
+        country: trip.country,
+        lat: coords.lat,
+        lon: coords.lon,
+        limit: Math.min(30, Math.max(12, dayShells.length * 5)),
+      });
+
       const aiDays = await generateStructuredItinerary({
         destination: trip.destination,
         country: trip.country,
@@ -372,6 +460,7 @@ async function startServer() {
         totalBudget: trip.totalBudget,
         currency: trip.currency,
         preferences: trip.preferences,
+        candidates,
       });
 
       const updatedDays: TripDay[] = trip.days.map((day) => {
@@ -502,6 +591,20 @@ async function startServer() {
         .filter((s) => s.forActivityId === activityId)
         .map((s) => s.title);
 
+      const coords =
+        trip.coordinates && (trip.coordinates.lat !== 0 || trip.coordinates.lon !== 0)
+          ? trip.coordinates
+          : await resolveDestinationCoordinates(trip.destination, trip.country);
+
+      const indoorCandidates = await searchOpenTripMapAttractions({
+        destination: trip.destination,
+        country: trip.country,
+        lat: coords.lat,
+        lon: coords.lon,
+        kinds: INDOOR_KINDS,
+        limit: 12,
+      });
+
       const newSuggestions = await generateWeatherAlternatives({
         destination: trip.destination,
         country: trip.country,
@@ -510,6 +613,7 @@ async function startServer() {
         weather: day.weather,
         affectedActivity: act,
         interests: trip.preferences.interests,
+        indoorCandidates,
         excludeTitles,
       });
 
@@ -591,16 +695,37 @@ async function startServer() {
     res.json({ trip, updatedDays: Array.from(updatedDayNumbers) });
   });
 
-  // Search real destination attractions (Gemini)
+  // Search real destination attractions (OpenTripMap + Groq)
   app.post('/api/attractions/search', async (req, res) => {
     try {
-      const { destination, country, query, currency } = req.body as {
+      const { destination, country, query, currency, coordinates } = req.body as {
         destination: string;
         country?: string;
         query?: string;
         currency: CurrencyCode;
+        coordinates?: { lat: number; lon: number };
       };
-      const results = await searchDestinationAttractions({ destination, country, query, currency });
+      const coords =
+        coordinates && (coordinates.lat !== 0 || coordinates.lon !== 0)
+          ? coordinates
+          : await resolveDestinationCoordinates(destination, country);
+
+      const candidates = await searchOpenTripMapAttractions({
+        destination,
+        country,
+        lat: coords.lat,
+        lon: coords.lon,
+        query,
+        limit: 8,
+      });
+
+      const results = await searchDestinationAttractions({
+        destination,
+        country,
+        query,
+        currency,
+        candidates,
+      });
       res.json({ results });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Attraction search failed.';

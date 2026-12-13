@@ -18,6 +18,7 @@ export interface DestinationCandidate {
 }
 
 export interface AttractionSearchResult {
+  xid?: string;
   title: string;
   description: string;
   category: Activity['category'];
@@ -25,6 +26,8 @@ export interface AttractionSearchResult {
   durationHours: number;
   estimatedCost: number;
   locationName: string;
+  coordinates?: { lat: number; lon: number };
+  imageUrl?: string;
 }
 
 async function handleJson<T>(res: Response): Promise<T> {
