@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { WorkspaceData } from '../types';
-import { createInitialWorkspaceData } from './seedData';
+import { WorkspaceData } from '../types.js';
+import { createInitialWorkspaceData } from './seedData.js';
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const LOCAL_DATA_DIR = path.resolve(process.cwd(), '.data');

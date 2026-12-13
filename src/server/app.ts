@@ -2,15 +2,15 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import express from 'express';
-import { readWorkspace, resetWorkspace, writeWorkspace } from './store';
+import { readWorkspace, resetWorkspace, writeWorkspace } from './store.js';
 import {
   chatWithTravelAssistant,
   generateStructuredItinerary,
   generateWeatherAlternatives,
   searchDestinationAttractions,
-} from './groqService';
-import { searchOpenTripMapAttractions } from './openTripMapService';
-import { IMAGES } from './seedData';
+} from './groqService.js';
+import { searchOpenTripMapAttractions } from './openTripMapService.js';
+import { IMAGES } from './seedData.js';
 import {
   Activity,
   AlternativeSuggestion,
@@ -21,8 +21,8 @@ import {
   TravelPreferences,
   Trip,
   TripDay,
-} from '../types';
-import { addDays, daysBetween, formatShortDate } from '../utils/formatters';
+} from '../types.js';
+import { addDays, daysBetween, formatShortDate } from '../utils/formatters.js';
 
 const CURATED_DESTINATIONS = [
   { name: 'Jaipur', country: 'India', timezone: 'Asia/Kolkata', lat: 26.9124, lon: 75.7873 },

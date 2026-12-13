@@ -7,8 +7,8 @@ import {
   TravelPreferences,
   Trip,
   TripDay,
-} from '../types';
-import { OpenTripMapPlace } from './openTripMapService';
+} from '../types.js';
+import { OpenTripMapPlace } from './openTripMapService.js';
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'openai/gpt-oss-120b';

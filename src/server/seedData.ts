@@ -1,5 +1,5 @@
-import { WorkspaceData } from '../types';
-import { IMAGES } from '../assets/images';
+import { WorkspaceData } from '../types.js';
+import { IMAGES } from '../assets/images.js';
 
 export { IMAGES };
 
