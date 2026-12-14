@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import {
   Activity,
   CurrencyCode,
@@ -30,6 +31,19 @@ export interface AttractionSearchResult {
   imageUrl?: string;
 }
 
+async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      headers.set('Authorization', `Bearer ${session.access_token}`);
+    }
+  }
+  return fetch(input, { ...init, headers });
+}
+
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -46,17 +60,17 @@ async function handleJson<T>(res: Response): Promise<T> {
 
 export const api = {
   async getWorkspace(): Promise<WorkspaceData> {
-    const res = await fetch('/api/workspace');
+    const res = await authFetch('/api/workspace');
     return handleJson<WorkspaceData>(res);
   },
 
   async resetWorkspace(): Promise<WorkspaceData> {
-    const res = await fetch('/api/workspace/reset', { method: 'POST' });
+    const res = await authFetch('/api/workspace/reset', { method: 'POST' });
     return handleJson<WorkspaceData>(res);
   },
 
   async searchDestinations(query: string): Promise<DestinationCandidate[]> {
-    const res = await fetch(`/api/destinations/search?q=${encodeURIComponent(query)}`);
+    const res = await authFetch(`/api/destinations/search?q=${encodeURIComponent(query)}`);
     const data = await handleJson<{ results: DestinationCandidate[] }>(res);
     return data.results;
   },
@@ -73,7 +87,7 @@ export const api = {
       startDate: params.startDate,
       endDate: params.endDate,
     });
-    const res = await fetch(`/api/weather/preview?${qs.toString()}`);
+    const res = await authFetch(`/api/weather/preview?${qs.toString()}`);
     return handleJson(res);
   },
 
@@ -91,7 +105,7 @@ export const api = {
     },
     onStage: (stage: string, message: string) => void
   ): Promise<Trip> {
-    const res = await fetch('/api/trips/generate', {
+    const res = await authFetch('/api/trips/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -143,12 +157,12 @@ export const api = {
   },
 
   async regenerateTrip(tripId: string): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}/regenerate`, { method: 'POST' });
+    const res = await authFetch(`/api/trips/${tripId}/regenerate`, { method: 'POST' });
     return handleJson<Trip>(res);
   },
 
   async updateTrip(tripId: string, patch: Partial<Trip>): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}`, {
+    const res = await authFetch(`/api/trips/${tripId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -157,12 +171,12 @@ export const api = {
   },
 
   async deleteTrip(tripId: string): Promise<void> {
-    const res = await fetch(`/api/trips/${tripId}`, { method: 'DELETE' });
+    const res = await authFetch(`/api/trips/${tripId}`, { method: 'DELETE' });
     await handleJson(res);
   },
 
   async addActivity(tripId: string, dayNumber: number, activity: Omit<Activity, 'id' | 'completed'>): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}/days/${dayNumber}/activities`, {
+    const res = await authFetch(`/api/trips/${tripId}/days/${dayNumber}/activities`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(activity),
@@ -176,7 +190,7 @@ export const api = {
     activityId: string,
     patch: Partial<Activity>
   ): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}/days/${dayNumber}/activities/${activityId}`, {
+    const res = await authFetch(`/api/trips/${tripId}/days/${dayNumber}/activities/${activityId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -185,14 +199,14 @@ export const api = {
   },
 
   async deleteActivity(tripId: string, dayNumber: number, activityId: string): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}/days/${dayNumber}/activities/${activityId}`, {
+    const res = await authFetch(`/api/trips/${tripId}/days/${dayNumber}/activities/${activityId}`, {
       method: 'DELETE',
     });
     return handleJson<Trip>(res);
   },
 
   async reorderActivities(tripId: string, dayNumber: number, orderedIds: string[]): Promise<Trip> {
-    const res = await fetch(`/api/trips/${tripId}/days/${dayNumber}/reorder`, {
+    const res = await authFetch(`/api/trips/${tripId}/days/${dayNumber}/reorder`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderedIds }),
@@ -201,7 +215,7 @@ export const api = {
   },
 
   async generateAlternative(tripId: string, dayNumber: number, activityId: string): Promise<Trip> {
-    const res = await fetch('/api/weather/alternatives', {
+    const res = await authFetch('/api/weather/alternatives', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tripId, dayNumber, activityId }),
@@ -213,7 +227,7 @@ export const api = {
     tripId: string,
     payload: { action: 'accept' | 'reject' | 'accept-all'; suggestionId?: string; dayNumber?: number }
   ): Promise<{ trip: Trip; updatedDays: number[] }> {
-    const res = await fetch(`/api/trips/${tripId}/replan`, {
+    const res = await authFetch(`/api/trips/${tripId}/replan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -227,7 +241,7 @@ export const api = {
     query?: string;
     currency: CurrencyCode;
   }): Promise<AttractionSearchResult[]> {
-    const res = await fetch('/api/attractions/search', {
+    const res = await authFetch('/api/attractions/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -237,7 +251,7 @@ export const api = {
   },
 
   async createExpense(expense: Omit<Expense, 'id'>): Promise<Expense> {
-    const res = await fetch('/api/expenses', {
+    const res = await authFetch('/api/expenses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(expense),
@@ -246,7 +260,7 @@ export const api = {
   },
 
   async updateExpense(id: string, patch: Partial<Expense>): Promise<Expense> {
-    const res = await fetch(`/api/expenses/${id}`, {
+    const res = await authFetch(`/api/expenses/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -255,12 +269,12 @@ export const api = {
   },
 
   async deleteExpense(id: string): Promise<void> {
-    const res = await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+    const res = await authFetch(`/api/expenses/${id}`, { method: 'DELETE' });
     await handleJson(res);
   },
 
   async createSavedPlace(place: Omit<SavedPlace, 'id' | 'savedAt'>): Promise<SavedPlace> {
-    const res = await fetch('/api/saved-places', {
+    const res = await authFetch('/api/saved-places', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(place),
@@ -269,12 +283,12 @@ export const api = {
   },
 
   async deleteSavedPlace(id: string): Promise<void> {
-    const res = await fetch(`/api/saved-places/${id}`, { method: 'DELETE' });
+    const res = await authFetch(`/api/saved-places/${id}`, { method: 'DELETE' });
     await handleJson(res);
   },
 
   async updateSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings> {
-    const res = await fetch('/api/settings', {
+    const res = await authFetch('/api/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -287,7 +301,7 @@ export const api = {
     history: Array<{ role: 'user' | 'assistant'; content: string }>;
     tripId?: string;
   }): Promise<string> {
-    const res = await fetch('/api/assistant/chat', {
+    const res = await authFetch('/api/assistant/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),

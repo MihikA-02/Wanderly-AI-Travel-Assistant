@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from './services/api';
+import { supabase } from './lib/supabase';
 import {
   Activity,
   AppPage,
@@ -187,6 +188,53 @@ export default function App() {
       cancelled = true;
     };
   }, [user, authLoading]);
+
+  // Live Supabase Realtime sync across tabs/devices for the signed-in user
+  useEffect(() => {
+    if (!user || !supabase) return;
+
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        api
+          .getWorkspace()
+          .then((data) => setWorkspace(data))
+          .catch(() => {
+            // Ignore transient background refresh errors
+          });
+      }, 350);
+    };
+
+    const channel = supabase
+      .channel(`wanderly-realtime-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'trips', filter: `user_id=eq.${user.id}` },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'activities', filter: `user_id=eq.${user.id}` },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'expenses', filter: `user_id=eq.${user.id}` },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_places', filter: `user_id=eq.${user.id}` },
+        scheduleRefresh
+      )
+      .subscribe();
+
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      supabase?.removeChannel(channel);
+    };
+  }, [user]);
 
   // Apply theme class cleanly to <html>
   useEffect(() => {

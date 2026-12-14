@@ -2,7 +2,28 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import express from 'express';
-import { readWorkspace, resetWorkspace, writeWorkspace } from './store.js';
+import { AuthenticatedRequest, requireAuth } from './authMiddleware.js';
+import {
+  addActivity,
+  createExpense,
+  createSavedPlace,
+  createTrip,
+  deleteActivity,
+  deleteExpense,
+  deleteSavedPlace,
+  deleteTrip,
+  getTripById,
+  readWorkspace,
+  replacePendingSuggestions,
+  replaceTripActivities,
+  replanTripSuggestions,
+  reorderActivities,
+  resetWorkspace,
+  updateActivity,
+  updateExpense,
+  updateSettings,
+  updateTripMeta,
+} from './store.js';
 import {
   chatWithTravelAssistant,
   generateStructuredItinerary,
@@ -170,14 +191,23 @@ async function fetchDestinationForecast(
 export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
+  app.use('/api', requireAuth);
 
   // Workspace snapshot
-  app.get('/api/workspace', (_req, res) => {
-    res.json(readWorkspace());
+  app.get('/api/workspace', async (req: AuthenticatedRequest, res) => {
+    try {
+      res.json(await readWorkspace(req.supabase!, req.user!.id));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load workspace.' });
+    }
   });
 
-  app.post('/api/workspace/reset', (_req, res) => {
-    res.json(resetWorkspace());
+  app.post('/api/workspace/reset', async (req: AuthenticatedRequest, res) => {
+    try {
+      res.json(await resetWorkspace(req.supabase!, req.user!.id));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to reset workspace.' });
+    }
   });
 
   // Destination search (Open-Meteo Geocoding + curated fallback)
@@ -234,7 +264,7 @@ export function createApiApp(): express.Express {
   });
 
   // SSE Streaming Trip Generation (real staged progress!)
-  app.post('/api/trips/generate', async (req, res) => {
+  app.post('/api/trips/generate', async (req: AuthenticatedRequest, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -410,9 +440,7 @@ export function createApiApp(): express.Express {
         createdAt: new Date().toISOString(),
       };
 
-      const db = readWorkspace();
-      db.trips.unshift(newTrip);
-      writeWorkspace(db);
+      await createTrip(req.supabase!, req.user!.id, newTrip);
 
       sendEvent({ stage: 'complete', trip: newTrip });
       res.end();
@@ -424,13 +452,10 @@ export function createApiApp(): express.Express {
   });
 
   // Regenerate itinerary for an existing trip
-  app.post('/api/trips/:id/regenerate', async (req, res) => {
+  app.post('/api/trips/:id/regenerate', async (req: AuthenticatedRequest, res) => {
     try {
-      const db = readWorkspace();
-      const tripIdx = db.trips.findIndex((t) => t.id === req.params.id);
-      if (tripIdx === -1) return res.status(404).json({ error: 'Trip not found' });
-
-      const trip = db.trips[tripIdx];
+      const trip = await getTripById(req.supabase!, req.user!.id, req.params.id);
+      if (!trip) return res.status(404).json({ error: 'Trip not found' });
       const dayShells = trip.days.map((d) => ({
         dayNumber: d.dayNumber,
         date: d.date,
@@ -478,9 +503,7 @@ export function createApiApp(): express.Express {
         return { ...day, activities };
       });
 
-      const updatedTrip: Trip = { ...trip, days: updatedDays };
-      db.trips[tripIdx] = updatedTrip;
-      writeWorkspace(db);
+      const updatedTrip = await replaceTripActivities(req.supabase!, req.user!.id, trip.id, updatedDays);
       res.json(updatedTrip);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to regenerate itinerary.';
@@ -489,96 +512,106 @@ export function createApiApp(): express.Express {
   });
 
   // Update trip metadata
-  app.patch('/api/trips/:id', (req, res) => {
-    const db = readWorkspace();
-    const idx = db.trips.findIndex((t) => t.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Trip not found' });
-
-    db.trips[idx] = { ...db.trips[idx], ...req.body };
-    writeWorkspace(db);
-    res.json(db.trips[idx]);
+  app.patch('/api/trips/:id', async (req: AuthenticatedRequest, res) => {
+    try {
+      const updated = await updateTripMeta(req.supabase!, req.user!.id, req.params.id, req.body);
+      if (!updated) return res.status(404).json({ error: 'Trip not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update trip.' });
+    }
   });
 
-  app.delete('/api/trips/:id', (req, res) => {
-    const db = readWorkspace();
-    db.trips = db.trips.filter((t) => t.id !== req.params.id);
-    db.expenses = db.expenses.filter((e) => e.tripId !== req.params.id);
-    writeWorkspace(db);
-    res.json({ ok: true });
+  app.delete('/api/trips/:id', async (req: AuthenticatedRequest, res) => {
+    try {
+      await deleteTrip(req.supabase!, req.user!.id, req.params.id);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete trip.' });
+    }
   });
 
   // Activity CRUD & Reorder
-  app.post('/api/trips/:id/days/:dayNumber/activities', (req, res) => {
-    const db = readWorkspace();
-    const trip = db.trips.find((t) => t.id === req.params.id);
-    if (!trip) return res.status(404).json({ error: 'Trip not found' });
-    const day = trip.days.find((d) => d.dayNumber === Number(req.params.dayNumber));
-    if (!day) return res.status(404).json({ error: 'Day not found' });
-
-    const newAct: Activity = {
-      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      completed: false,
-      ...req.body,
-    };
-    day.activities.push(newAct);
-    writeWorkspace(db);
-    res.json(trip);
-  });
-
-  app.patch('/api/trips/:id/days/:dayNumber/activities/:activityId', (req, res) => {
-    const db = readWorkspace();
-    const trip = db.trips.find((t) => t.id === req.params.id);
-    if (!trip) return res.status(404).json({ error: 'Trip not found' });
-    const day = trip.days.find((d) => d.dayNumber === Number(req.params.dayNumber));
-    if (!day) return res.status(404).json({ error: 'Day not found' });
-
-    const actIdx = day.activities.findIndex((a) => a.id === req.params.activityId);
-    if (actIdx === -1) return res.status(404).json({ error: 'Activity not found' });
-
-    day.activities[actIdx] = { ...day.activities[actIdx], ...req.body };
-    writeWorkspace(db);
-    res.json(trip);
-  });
-
-  app.delete('/api/trips/:id/days/:dayNumber/activities/:activityId', (req, res) => {
-    const db = readWorkspace();
-    const trip = db.trips.find((t) => t.id === req.params.id);
-    if (!trip) return res.status(404).json({ error: 'Trip not found' });
-    const day = trip.days.find((d) => d.dayNumber === Number(req.params.dayNumber));
-    if (!day) return res.status(404).json({ error: 'Day not found' });
-
-    day.activities = day.activities.filter((a) => a.id !== req.params.activityId);
-    writeWorkspace(db);
-    res.json(trip);
-  });
-
-  app.put('/api/trips/:id/days/:dayNumber/reorder', (req, res) => {
-    const db = readWorkspace();
-    const trip = db.trips.find((t) => t.id === req.params.id);
-    if (!trip) return res.status(404).json({ error: 'Trip not found' });
-    const day = trip.days.find((d) => d.dayNumber === Number(req.params.dayNumber));
-    if (!day) return res.status(404).json({ error: 'Day not found' });
-
-    const { orderedIds } = req.body as { orderedIds: string[] };
-    const map = new Map(day.activities.map((a) => [a.id, a]));
-    const reordered = orderedIds.map((id) => map.get(id)).filter((a): a is Activity => Boolean(a));
-    if (reordered.length === day.activities.length) {
-      day.activities = reordered;
-      writeWorkspace(db);
+  app.post('/api/trips/:id/days/:dayNumber/activities', async (req: AuthenticatedRequest, res) => {
+    try {
+      const newAct: Activity = {
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        completed: false,
+        ...req.body,
+      };
+      const updated = await addActivity(
+        req.supabase!,
+        req.user!.id,
+        req.params.id,
+        Number(req.params.dayNumber),
+        newAct
+      );
+      if (!updated) return res.status(404).json({ error: 'Trip not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to add activity.' });
     }
-    res.json(trip);
+  });
+
+  app.patch('/api/trips/:id/days/:dayNumber/activities/:activityId', async (req: AuthenticatedRequest, res) => {
+    try {
+      const updated = await updateActivity(
+        req.supabase!,
+        req.user!.id,
+        req.params.id,
+        Number(req.params.dayNumber),
+        req.params.activityId,
+        req.body
+      );
+      if (!updated) return res.status(404).json({ error: 'Trip not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update activity.' });
+    }
+  });
+
+  app.delete('/api/trips/:id/days/:dayNumber/activities/:activityId', async (req: AuthenticatedRequest, res) => {
+    try {
+      const updated = await deleteActivity(
+        req.supabase!,
+        req.user!.id,
+        req.params.id,
+        Number(req.params.dayNumber),
+        req.params.activityId
+      );
+      if (!updated) return res.status(404).json({ error: 'Trip not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete activity.' });
+    }
+  });
+
+  app.put('/api/trips/:id/days/:dayNumber/reorder', async (req: AuthenticatedRequest, res) => {
+    try {
+      const { orderedIds } = req.body as { orderedIds: string[] };
+      const updated = await reorderActivities(
+        req.supabase!,
+        req.user!.id,
+        req.params.id,
+        Number(req.params.dayNumber),
+        orderedIds || []
+      );
+      if (!updated) return res.status(404).json({ error: 'Trip not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to reorder activities.' });
+    }
   });
 
   // Weather Intelligence: AI Alternative Generation + Transactional Replanning
-  app.post('/api/weather/alternatives', async (req, res) => {
+  app.post('/api/weather/alternatives', async (req: AuthenticatedRequest, res) => {
     try {
       const { tripId, dayNumber, activityId } = req.body as {
         tripId: string;
         dayNumber: number;
         activityId: string;
       };
-      const db = readWorkspace();
-      const trip = db.trips.find((t) => t.id === tripId);
+      const trip = await getTripById(req.supabase!, req.user!.id, tripId);
       if (!trip) return res.status(404).json({ error: 'Trip not found' });
       const day = trip.days.find((d) => d.dayNumber === dayNumber);
       if (!day) return res.status(404).json({ error: 'Day not found' });
@@ -615,82 +648,28 @@ export function createApiApp(): express.Express {
         excludeTitles,
       });
 
-      // Remove old pending suggestions for this activity and insert fresh one(s)
-      trip.suggestions = trip.suggestions.filter(
-        (s) => !(s.forActivityId === activityId && s.status === 'pending')
+      const updated = await replacePendingSuggestions(
+        req.supabase!,
+        req.user!.id,
+        tripId,
+        activityId,
+        newSuggestions
       );
-      trip.suggestions.push(...newSuggestions);
-      writeWorkspace(db);
-      res.json(trip);
+      res.json(updated);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to generate alternative suggestions.';
       res.status(500).json({ error: message });
     }
   });
 
-  app.post('/api/trips/:id/replan', (req, res) => {
-    const db = readWorkspace();
-    const trip = db.trips.find((t) => t.id === req.params.id);
-    if (!trip) return res.status(404).json({ error: 'Trip not found' });
-
-    const { action, suggestionId, dayNumber } = req.body as {
-      action: 'accept' | 'reject' | 'accept-all';
-      suggestionId?: string;
-      dayNumber?: number;
-    };
-
-    if (action === 'reject' && suggestionId) {
-      const sug = trip.suggestions.find((s) => s.id === suggestionId);
-      if (sug) sug.status = 'rejected';
-      writeWorkspace(db);
-      return res.json({ trip, updatedDays: [] });
+  app.post('/api/trips/:id/replan', async (req: AuthenticatedRequest, res) => {
+    try {
+      const result = await replanTripSuggestions(req.supabase!, req.user!.id, req.params.id, req.body);
+      if (!result) return res.status(404).json({ error: 'Trip not found' });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Replan failed.' });
     }
-
-    const targets =
-      action === 'accept-all'
-        ? trip.suggestions.filter(
-            (s) => s.status === 'pending' && (dayNumber === undefined || s.dayNumber === dayNumber)
-          )
-        : trip.suggestions.filter((s) => s.id === suggestionId && s.status === 'pending');
-
-    const updatedDayNumbers = new Set<number>();
-
-    // Deduplicate by forActivityId so only 1 replacement applies per original activity
-    const handledActivities = new Set<string>();
-    for (const sug of targets) {
-      if (handledActivities.has(sug.forActivityId)) continue;
-      const day = trip.days.find((d) => d.dayNumber === sug.dayNumber);
-      if (!day) continue;
-      const actIdx = day.activities.findIndex((a) => a.id === sug.forActivityId);
-      if (actIdx === -1) continue;
-
-      const orig = day.activities[actIdx];
-      day.activities[actIdx] = {
-        ...orig,
-        title: sug.title,
-        description: sug.description,
-        category: sug.category,
-        setting: 'Indoor',
-        durationHours: sug.durationHours,
-        estimatedCost: sug.estimatedCost,
-        imageUrl: sug.imageUrl || orig.imageUrl,
-        replacedFromTitle: orig.title,
-        notes: `Weather-adapted replacement for ${orig.title}. ${sug.reason}`,
-      };
-      sug.status = 'accepted';
-      handledActivities.add(sug.forActivityId);
-      updatedDayNumbers.add(sug.dayNumber);
-
-      // Mark sibling pending suggestions for the same activity as rejected
-      for (const other of trip.suggestions) {
-        if (other.id !== sug.id && other.forActivityId === sug.forActivityId && other.status === 'pending') {
-          other.status = 'rejected';
-        }
-      }
-    }
-
-    writeWorkspace(db);
-    res.json({ trip, updatedDays: Array.from(updatedDayNumbers) });
   });
 
   // Search real destination attractions (OpenTripMap + Groq)
@@ -732,14 +711,14 @@ export function createApiApp(): express.Express {
   });
 
   // Floating AI Travel Assistant
-  app.post('/api/assistant/chat', async (req, res) => {
+  app.post('/api/assistant/chat', async (req: AuthenticatedRequest, res) => {
     try {
       const { message, history, tripId } = req.body as {
         message: string;
         history: Array<{ role: 'user' | 'assistant'; content: string }>;
         tripId?: string;
       };
-      const db = readWorkspace();
+      const db = await readWorkspace(req.supabase!, req.user!.id);
       const activeTrip = tripId ? db.trips.find((t) => t.id === tripId) : db.trips[0];
       const actualSpent = activeTrip
         ? db.expenses
@@ -761,59 +740,67 @@ export function createApiApp(): express.Express {
   });
 
   // Expenses CRUD
-  app.post('/api/expenses', (req, res) => {
-    const db = readWorkspace();
-    const newExpense: Expense = {
-      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      ...req.body,
-    };
-    db.expenses.unshift(newExpense);
-    writeWorkspace(db);
-    res.json(newExpense);
+  app.post('/api/expenses', async (req: AuthenticatedRequest, res) => {
+    try {
+      const newExpense: Expense = {
+        id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ...req.body,
+      };
+      res.json(await createExpense(req.supabase!, req.user!.id, newExpense));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create expense.' });
+    }
   });
 
-  app.patch('/api/expenses/:id', (req, res) => {
-    const db = readWorkspace();
-    const idx = db.expenses.findIndex((e) => e.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Expense not found' });
-    db.expenses[idx] = { ...db.expenses[idx], ...req.body };
-    writeWorkspace(db);
-    res.json(db.expenses[idx]);
+  app.patch('/api/expenses/:id', async (req: AuthenticatedRequest, res) => {
+    try {
+      const updated = await updateExpense(req.supabase!, req.user!.id, req.params.id, req.body);
+      if (!updated) return res.status(404).json({ error: 'Expense not found' });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update expense.' });
+    }
   });
 
-  app.delete('/api/expenses/:id', (req, res) => {
-    const db = readWorkspace();
-    db.expenses = db.expenses.filter((e) => e.id !== req.params.id);
-    writeWorkspace(db);
-    res.json({ ok: true });
+  app.delete('/api/expenses/:id', async (req: AuthenticatedRequest, res) => {
+    try {
+      await deleteExpense(req.supabase!, req.user!.id, req.params.id);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete expense.' });
+    }
   });
 
   // Saved Places CRUD
-  app.post('/api/saved-places', (req, res) => {
-    const db = readWorkspace();
-    const place: SavedPlace = {
-      id: `saved-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      savedAt: new Date().toISOString(),
-      ...req.body,
-    };
-    db.savedPlaces.unshift(place);
-    writeWorkspace(db);
-    res.json(place);
+  app.post('/api/saved-places', async (req: AuthenticatedRequest, res) => {
+    try {
+      const place: SavedPlace = {
+        id: `saved-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        savedAt: new Date().toISOString(),
+        ...req.body,
+      };
+      res.json(await createSavedPlace(req.supabase!, req.user!.id, place));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save place.' });
+    }
   });
 
-  app.delete('/api/saved-places/:id', (req, res) => {
-    const db = readWorkspace();
-    db.savedPlaces = db.savedPlaces.filter((p) => p.id !== req.params.id);
-    writeWorkspace(db);
-    res.json({ ok: true });
+  app.delete('/api/saved-places/:id', async (req: AuthenticatedRequest, res) => {
+    try {
+      await deleteSavedPlace(req.supabase!, req.user!.id, req.params.id);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete saved place.' });
+    }
   });
 
   // Settings
-  app.patch('/api/settings', (req, res) => {
-    const db = readWorkspace();
-    db.settings = { ...db.settings, ...req.body };
-    writeWorkspace(db);
-    res.json(db.settings);
+  app.patch('/api/settings', async (req: AuthenticatedRequest, res) => {
+    try {
+      res.json(await updateSettings(req.supabase!, req.user!.id, req.body));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update settings.' });
+    }
   });
 
   return app;
