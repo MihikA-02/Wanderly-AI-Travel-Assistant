@@ -8,7 +8,9 @@ import {
   Loader2,
   MapPin,
   Search,
+  Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
 import { api, DestinationCandidate } from '../services/api';
 import {
@@ -82,8 +84,49 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
   const [completedStages, setCompletedStages] = useState<string[]>([]);
   const [activeStageMsg, setActiveStageMsg] = useState('Initializing trip builder...');
 
-  const duration = Math.min(10, Math.max(1, daysBetween(startDate, endDate)));
+  const rawDuration = Math.max(1, daysBetween(startDate, endDate));
+  const duration = Math.min(10, rawDuration);
+  const nights = Math.max(0, duration - 1);
   const dailyAvg = Math.round(totalBudget / duration);
+
+  const suggestedCurrencyForCountry = (country: string): CurrencyCode | null => {
+    const c = country.toLowerCase();
+    if (c.includes('india')) return 'INR';
+    if (c.includes('japan')) return 'JPY';
+    if (c.includes('united kingdom') || c.includes('uk')) return 'GBP';
+    if (c.includes('united states') || c.includes('usa')) return 'USD';
+    if (
+      c.includes('portugal') ||
+      c.includes('italy') ||
+      c.includes('france') ||
+      c.includes('spain') ||
+      c.includes('germany')
+    ) {
+      return 'EUR';
+    }
+    return null;
+  };
+  const localCurrencyHint = suggestedCurrencyForCountry(selectedDest.country);
+
+  const applyDurationDays = (days: number) => {
+    setEndDate(addDays(startDate, Math.max(0, days - 1)));
+  };
+
+  const budgetPresets = (() => {
+    const perDayBase: Record<CurrencyCode, [number, number, number]> = {
+      INR: [4000, 9000, 18000],
+      USD: [80, 180, 350],
+      EUR: [75, 165, 320],
+      GBP: [65, 145, 280],
+      JPY: [12000, 26000, 50000],
+    };
+    const [low, mid, high] = perDayBase[currency] || perDayBase.USD;
+    return [
+      { label: 'Budget', amount: low * duration },
+      { label: 'Balanced', amount: mid * duration },
+      { label: 'Comfort', amount: high * duration },
+    ];
+  })();
 
   useEffect(() => {
     let active = true;
@@ -243,40 +286,60 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search city or country (e.g. Lisbon, Kyoto, Jaipur)..."
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0C1320] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0C1320] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear destination search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {searchingDest ? 'Searching destinations...' : 'Suggested destinations'}
+                  {searchingDest
+                    ? 'Searching global destinations...'
+                    : searchQuery.trim()
+                      ? `Results for "${searchQuery.trim()}"`
+                      : 'Suggested destinations'}
                 </p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {suggestions.map((item) => {
-                    const isSelected =
-                      item.name === selectedDest.name && item.country === selectedDest.country;
-                    return (
-                      <button
-                        key={`${item.name}-${item.lat}`}
-                        type="button"
-                        onClick={() => setSelectedDest(item)}
-                        className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-                          isSelected
-                            ? 'border-teal-500 bg-teal-500/12 text-teal-600 dark:text-teal-300'
-                            : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{item.name}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {item.country}
-                          </p>
-                        </div>
-                        <MapPin className="w-4 h-4 shrink-0 opacity-60" />
-                      </button>
-                    );
-                  })}
-                </div>
+                {suggestions.length === 0 && !searchingDest ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-white/10 p-4">
+                    No matching cities found. Try a broader city or country name.
+                  </p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {suggestions.map((item) => {
+                      const isSelected =
+                        item.name === selectedDest.name && item.country === selectedDest.country;
+                      return (
+                        <button
+                          key={`${item.name}-${item.lat}`}
+                          type="button"
+                          onClick={() => setSelectedDest(item)}
+                          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                            isSelected
+                              ? 'border-teal-500 bg-teal-500/12 text-teal-600 dark:text-teal-300'
+                              : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold truncate">{item.name}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {item.country} · {item.timezone}
+                            </p>
+                          </div>
+                          <MapPin className="w-4 h-4 shrink-0 opacity-60" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -348,14 +411,38 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
               </label>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Quick length:</span>
+              {[3, 5, 7, 10].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => applyDurationDays(d)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    duration === d
+                      ? 'border-teal-500 bg-teal-500/15 text-teal-600 dark:text-teal-300'
+                      : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-teal-500/40'
+                  }`}
+                >
+                  {d} days
+                </button>
+              ))}
+            </div>
+
             <div className="grid sm:grid-cols-2 gap-4 pt-2">
               <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0C1320] p-4 flex items-center gap-3">
                 <Calendar className="w-5 h-5 text-teal-500 shrink-0" />
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">Trip duration</p>
                   <p className="font-mono text-lg font-semibold text-slate-900 dark:text-white tabular-nums">
-                    {duration} {duration === 1 ? 'day' : 'days'}
+                    {duration} {duration === 1 ? 'day' : 'days'} · {nights}{' '}
+                    {nights === 1 ? 'night' : 'nights'}
                   </p>
+                  {rawDuration > 10 && (
+                    <p className="text-[11px] text-amber-400 mt-0.5">
+                      Selected {rawDuration} days — AI itinerary is capped at 10 days.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -429,6 +516,33 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                   <option value="JPY">JPY (¥)</option>
                 </select>
               </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Smart presets:</span>
+              {budgetPresets.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setTotalBudget(preset.amount)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    totalBudget === preset.amount
+                      ? 'border-teal-500 bg-teal-500/15 text-teal-600 dark:text-teal-300'
+                      : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-teal-500/40'
+                  }`}
+                >
+                  {preset.label} · {formatMoney(preset.amount, currency, true)}
+                </button>
+              ))}
+              {localCurrencyHint && localCurrencyHint !== currency && (
+                <button
+                  type="button"
+                  onClick={() => setCurrency(localCurrencyHint)}
+                  className="ml-auto px-3 py-1.5 rounded-lg text-xs font-medium border border-teal-500/30 bg-teal-500/10 text-teal-500 dark:text-teal-300 hover:bg-teal-500/20 transition-colors"
+                >
+                  Switch to {localCurrencyHint} for {selectedDest.country}
+                </button>
+              )}
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0C1320] p-5 space-y-4">
@@ -584,6 +698,18 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                     </button>
                   );
                 })}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-teal-500/25 bg-teal-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+                <Sparkles className="w-4 h-4 text-teal-400 shrink-0" />
+                <span>
+                  <strong className="text-slate-900 dark:text-white">
+                    {selectedDest.name}, {selectedDest.country}
+                  </strong>{' '}
+                  · {duration} days ({nights} nights) · {formatMoney(totalBudget, currency)} ·{' '}
+                  {preferences.travelStyle} ({preferences.groupType})
+                </span>
               </div>
             </div>
           </div>
