@@ -1,6 +1,6 @@
-# Wayfarer — Adaptive AI Travel Command Center
+# Wanderly — Adaptive AI Travel Command Center
 
-Wayfarer pairs AI itinerary planning (Groq + OpenTripMap) with 16-day weather disruption detection (Open-Meteo), indoor swap suggestions, and multi-currency budget tracking.
+Wanderly pairs AI itinerary planning (Groq + OpenTripMap) with 16-day weather disruption detection (Open-Meteo), indoor swap suggestions, and multi-currency budget tracking.
 
 ## Prerequisites
 - Node.js (v20+ recommended)

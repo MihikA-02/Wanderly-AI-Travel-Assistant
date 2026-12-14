@@ -127,7 +127,7 @@ export const Landing: React.FC = () => {
             </h1>
 
             <p className="text-base text-slate-300 leading-relaxed mb-8 max-w-xl">
-              Wayfarer pairs AI itinerary design with real-time weather disruption swaps and
+              Wanderly pairs AI itinerary design with real-time weather disruption swaps and
               multi-currency expense tracking in one dark-mode travel command center.
             </p>
 

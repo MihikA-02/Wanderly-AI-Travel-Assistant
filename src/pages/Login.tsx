@@ -38,7 +38,7 @@ export const Login: React.FC = () => {
             <Compass className="w-5 h-5 text-teal-400" />
           </div>
           <div>
-            <p className="font-display font-bold text-base tracking-tight text-white">WAYFARER</p>
+            <p className="font-display font-bold text-base tracking-tight text-white">WANDERLY</p>
             <p className="text-xs text-slate-400">Adaptive Travel Command Center</p>
           </div>
         </div>

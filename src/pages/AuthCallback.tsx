@@ -81,7 +81,7 @@ export const AuthCallback: React.FC = () => {
             <Loader2 className="w-5 h-5 text-teal-400 animate-spin mx-auto" />
             <h1 className="font-display text-lg font-bold text-white">Completing Google sign-in</h1>
             <p className="text-xs text-slate-400">
-              Setting up your Wayfarer session and redirecting to your workspace...
+              Setting up your Wanderly session and redirecting to your workspace...
             </p>
           </div>
         )}

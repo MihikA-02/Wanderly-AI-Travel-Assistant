@@ -62,7 +62,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ activeTrip }) => {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open Wayfarer assistant"
+          aria-label="Open Wanderly assistant"
           className="inline-flex items-center gap-2 rounded-2xl border border-teal-500/40 bg-[#0F1728]/90 backdrop-blur-md text-white shadow-xl px-4 py-3 text-xs font-semibold hover:border-teal-400 transition-colors"
         >
           <MessageSquare className="w-4 h-4 text-teal-400" />
@@ -72,7 +72,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ activeTrip }) => {
         <div className="w-[340px] sm:w-[380px] rounded-[20px] border border-white/15 bg-[#0E1626]/90 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col max-h-[480px]">
           <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
             <div>
-              <p className="font-display text-sm font-bold text-white">Wayfarer Assistant</p>
+              <p className="font-display text-sm font-bold text-white">Wanderly Assistant</p>
               <p className="text-[11px] text-teal-400">
                 {activeTrip ? `Context: ${activeTrip.destination}` : 'Workspace context'}
               </p>

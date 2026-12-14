@@ -313,7 +313,7 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                 Select travel dates
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Wayfarer checks 16-day forecast telemetry automatically for dates within window.
+                Wanderly checks 16-day forecast telemetry automatically for dates within window.
               </p>
             </div>
 
@@ -394,7 +394,7 @@ export const CreateTrip: React.FC<CreateTripProps> = ({ settings, onTripCreated 
                 Set your budget ceiling
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Wayfarer AI calibrates attraction, dining, and transport choices to fit your target.
+                Wanderly AI calibrates attraction, dining, and transport choices to fit your target.
               </p>
             </div>
 

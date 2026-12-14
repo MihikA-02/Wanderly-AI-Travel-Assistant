@@ -133,5 +133,5 @@ export function getRouteMeta(pathname: string, activeTrip?: Trip): RouteMeta {
     };
   }
 
-  return { breadcrumbs: [{ label: 'Wayfarer' }] };
+  return { breadcrumbs: [{ label: 'Wanderly' }] };
 }

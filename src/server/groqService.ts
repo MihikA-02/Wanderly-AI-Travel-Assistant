@@ -533,7 +533,7 @@ Itinerary:\n${scheduleSummary}`;
     {
       role: 'system',
       content:
-        'You are Wayfarer, a concise, practical AI travel command assistant. Reference the traveler’s real itinerary, weather alerts, and budget figures accurately. Keep responses focused and actionable (under 140 words unless asked for detail).',
+        'You are Wanderly, a concise, practical AI travel command assistant. Reference the traveler’s real itinerary, weather alerts, and budget figures accurately. Keep responses focused and actionable (under 140 words unless asked for detail).',
     },
     {
       role: 'user',

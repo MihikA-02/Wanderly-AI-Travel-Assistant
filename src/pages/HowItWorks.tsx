@@ -29,7 +29,7 @@ const ENGINES = [
     title: 'Weather Intelligence & Swaps',
     subtitle: 'Open-Meteo 16-Day Telemetry',
     description:
-      'When rain or high winds threaten outdoor activities, Wayfarer surfaces sheltered indoor alternatives with exact cost differences and applies swaps in one click.',
+      'When rain or high winds threaten outdoor activities, Wanderly surfaces sheltered indoor alternatives with exact cost differences and applies swaps in one click.',
     icon: RefreshCw,
     accent: 'coral',
   },
@@ -95,7 +95,7 @@ export const HowItWorks: React.FC = () => {
             style={{ fontSize: 'clamp(2rem, 3.8vw, 3.1rem)', textWrap: 'balance' }}
             className="font-display font-bold leading-[1.1] tracking-tight text-white mb-5"
           >
-            How Wayfarer turns travel intent into an adaptive command plan
+            How Wanderly turns travel intent into an adaptive command plan
           </h1>
           <p className="text-base text-slate-300 leading-relaxed max-w-2xl">
             Every trip combines real attraction discovery, live weather risk monitoring, and

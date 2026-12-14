@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
           {(!collapsed || isMobile) && (
             <span className="font-display font-bold tracking-tight text-base text-slate-900 dark:text-white whitespace-nowrap">
-              WAYFARER
+              WANDERLY
             </span>
           )}
         </Link>

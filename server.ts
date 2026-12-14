@@ -23,7 +23,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Wayfarer server listening on port ${port}`);
+    console.log(`Wanderly server listening on port ${port}`);
   });
 }
 

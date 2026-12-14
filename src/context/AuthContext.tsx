@@ -3,7 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { ROUTES } from '../utils/routes';
 
-const RETURN_TO_STORAGE_KEY = 'wayfarer_auth_return_to';
+const RETURN_TO_STORAGE_KEY = 'wanderly_auth_return_to';
 
 export interface AuthUserProfile {
   id: string;

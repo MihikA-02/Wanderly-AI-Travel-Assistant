@@ -33,7 +33,7 @@ export const PublicLayout: React.FC = () => {
             <span className="w-8 h-8 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center">
               <Compass className="w-4 h-4 text-teal-400" />
             </span>
-            <span>WAYFARER</span>
+            <span>WANDERLY</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-7" aria-label="Public navigation">
@@ -183,7 +183,7 @@ export const PublicLayout: React.FC = () => {
       <footer className="border-t border-white/[0.08] bg-[#080D16] py-8 px-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <Link to={ROUTES.landing} className="font-display font-semibold text-slate-300">
-            WAYFARER
+            WANDERLY
           </Link>
           <div className="flex flex-wrap items-center justify-center gap-6">
             <Link to={ROUTES.howItWorks} className="hover:text-slate-300 transition-colors">

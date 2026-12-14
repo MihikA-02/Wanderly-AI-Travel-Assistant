@@ -51,7 +51,7 @@ export const Settings: React.FC<SettingsProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `wayfarer-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `wanderly-workspace-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     onToast('success', 'Workspace exported', 'Backup downloaded as JSON.');
