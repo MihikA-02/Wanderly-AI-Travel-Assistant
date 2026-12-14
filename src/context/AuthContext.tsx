@@ -99,8 +99,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      if (event === 'INITIAL_SESSION' && !nextSession && window.location.search.includes('code=')) {
+        // Wait for PKCE code exchange to complete before marking auth as resolved
+        return;
+      }
       setSession(nextSession ?? null);
       setUser(nextSession?.user ?? null);
       setLoading(false);
