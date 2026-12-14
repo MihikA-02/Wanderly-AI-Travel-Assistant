@@ -14,37 +14,38 @@ export const AuthCallback: React.FC = () => {
   useEffect(() => {
     const urlError = searchParams.get('error_description') || searchParams.get('error');
     if (urlError) {
-      setCallbackError(decodeURIComponent(urlError));
+      setCallbackError(decodeURIComponent(urlError.replace(/\+/g, ' ')));
       return;
     }
 
-    // If user is already hydrated via AuthContext, redirect immediately
     if (!loading && user) {
       navigate(consumeReturnTo(), { replace: true });
       return;
     }
 
-    // Fallback check after a brief delay in case PKCE code exchange finishes right after mount
-    if (!loading && !user) {
-      const timer = setTimeout(async () => {
-        if (!supabase) {
-          setCallbackError('Supabase client is not configured.');
-          return;
-        }
-        const { data, error } = await supabase.auth.getSession();
-        if (error) {
-          setCallbackError(error.message);
-          return;
-        }
-        if (data.session?.user) {
-          navigate(consumeReturnTo(), { replace: true });
-        } else {
-          setCallbackError('Authentication session could not be completed. Please try again.');
-        }
-      }, 1200);
-
-      return () => clearTimeout(timer);
+    if (!supabase) {
+      setCallbackError('Supabase client is not configured.');
+      return;
     }
+
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      if (cancelled || !supabase) return;
+      const { data, error } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (error) {
+        setCallbackError(error.message);
+      } else if (data.session?.user) {
+        navigate(consumeReturnTo(), { replace: true });
+      } else {
+        setCallbackError('Authentication session could not be completed. Please try signing in again.');
+      }
+    }, 4500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
   }, [loading, user, searchParams, navigate, consumeReturnTo]);
 
   return (
