@@ -84,8 +84,21 @@ async function callGroqChat(params: {
   if (!response.ok) {
     let detail = '';
     try {
-      const errJson = (await response.json()) as { error?: { message?: string } };
+      const errJson = (await response.json()) as { error?: { message?: string; code?: string } };
       detail = errJson.error?.message ? `: ${errJson.error.message}` : '';
+      if (
+        response.status === 400 &&
+        jsonMode &&
+        (errJson.error?.code === 'json_validate_failed' ||
+          detail.toLowerCase().includes('validate json'))
+      ) {
+        return callGroqChat({
+          messages,
+          jsonMode: false,
+          temperature,
+          timeoutMs,
+        });
+      }
     } catch {
       // ignore
     }
