@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROUTES } from '../../utils/routes';
+import { UserAvatar } from '../common/UserAvatar';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -185,17 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="flex items-center gap-2.5 min-w-0 flex-1"
               title={profile.email}
             >
-              {profile.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.fullName}
-                  className="w-8 h-8 rounded-full object-cover border border-white/15 shrink-0"
-                />
-              ) : (
-                <span className="w-8 h-8 rounded-full bg-teal-500/20 border border-teal-500/30 text-teal-400 text-xs font-bold flex items-center justify-center shrink-0">
-                  {initials}
-                </span>
-              )}
+              <UserAvatar src={profile.avatarUrl} name={profile.fullName} size="sm" />
               {(!collapsed || isMobile) && (
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">

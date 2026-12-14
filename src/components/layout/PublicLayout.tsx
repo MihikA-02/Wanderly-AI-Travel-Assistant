@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { ArrowRight, Compass, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROUTES } from '../../utils/routes';
+import { UserAvatar } from '../common/UserAvatar';
 
 export const PublicLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -68,12 +69,8 @@ export const PublicLayout: React.FC = () => {
                   to={ROUTES.dashboard}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold text-xs transition-colors whitespace-nowrap shadow-sm"
                 >
-                  {profile?.avatarUrl && (
-                    <img
-                      src={profile.avatarUrl}
-                      alt={profile.fullName}
-                      className="w-4 h-4 rounded-full object-cover"
-                    />
+                  {profile && (
+                    <UserAvatar src={profile.avatarUrl} name={profile.fullName} size="xs" />
                   )}
                   <span>Dashboard</span>
                   <ArrowRight className="w-3.5 h-3.5" />
