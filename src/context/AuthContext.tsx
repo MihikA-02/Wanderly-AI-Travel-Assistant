@@ -86,15 +86,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (error) {
           setAuthError(error.message);
         }
-        setSession(data.session ?? null);
-        setUser(data.session?.user ?? null);
+        if (data.session) {
+          setSession(data.session);
+          setUser(data.session.user);
+          setLoading(false);
+        } else if (!window.location.search.includes('code=')) {
+          setLoading(false);
+        }
       })
       .catch((err) => {
         if (!mounted) return;
         setAuthError(err instanceof Error ? err.message : 'Unable to restore login session.');
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
+        setLoading(false);
       });
 
     const {
